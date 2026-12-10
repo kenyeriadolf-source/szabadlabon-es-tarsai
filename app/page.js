@@ -1,0 +1,34 @@
+
+"use client";
+import { useEffect, useState } from "react";
+import { LAWYER_PASSWORD, loadComplaints, saveComplaints } from "../lib/store";
+const STATUSES = ["Beérkezett","Folyamatban","Lezárva","Elutasítva"];
+const colors = { "Beérkezett":"#f59e0b", "Folyamatban":"#38bdf8", "Lezárva":"#22c55e", "Elutasítva":"#ef4444" };
+export default function Home(){
+  const [view,setView]=useState("home");
+  const [pw,setPw]=useState(""); const [pwError,setPwError]=useState("");
+  const [list,setList]=useState([]);
+  const [form,setForm]=useState({name:"",phone:"",desc:"",evidence:""});
+  const [sent,setSent]=useState(false);
+  const [filter,setFilter]=useState("Összes");
+  useEffect(()=>{ setList(loadComplaints()) },[]);
+  const login=()=>{ if(pw===LAWYER_PASSWORD){ setView("lawyer"); setPwError(""); } else setPwError("Hibás jelszó!"); };
+  const submit=(e)=>{ e.preventDefault(); if(!form.name||!form.phone||!form.desc) return;
+    const item={id:Date.now(),name:form.name,phone:form.phone,desc:form.desc,evidence:form.evidence,status:"Beérkezett",createdAt:new Date().toLocaleString("hu-HU")};
+    const next=[item,...list]; setList(next); saveComplaints(next); setForm({name:"",phone:"",desc:"",evidence:""}); setSent(true); };
+  const setStatus=(id,status)=>{ const next=list.map(x=>x.id===id?{...x,status}:x); setList(next); saveComplaints(next); };
+  const filtered = filter==="Összes"? list : list.filter(x=>x.status===filter);
+  const card={maxWidth:980,margin:"0 auto",padding:24};
+  const btn=(bg="#eab308")=>({background:bg,color:"#111827",border:0,padding:"14px 20px",borderRadius:12,fontWeight:700,cursor:"pointer",fontSize:16});
+  const input={width:"100%",padding:12,borderRadius:10,border:"1px solid #334155",background:"#1e293b",color:"#fff",boxSizing:"border-box",marginTop:6};
+  if(view==="home") return <div style={card}>
+    <div style={{textAlign:"center",padding:"60px 0 20px"}}><div style={{fontSize:52}}>⚖️</div><h1 style={{fontSize:42,margin:"10px 0"}}>Szabadlábon és Társai</h1><p style={{color:"#94a3b8"}}>Fiktív ügyvédi iroda — Roleplay szerverhez</p></div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+      <div style={{background:"#1e293b",padding:28,borderRadius:16,textAlign:"center"}}><h2>🔒 Ügyvédi részleg</h2><p style={{color:"#94a3b8"}}>Beérkező kérelmek, státuszolás</p><button style={btn()} onClick={()=>setView("login")}>Belépés az ügyvédi részlegbe</button></div>
+      <div style={{background:"#1e293b",padding:28,borderRadius:16,textAlign:"center"}}><h2>👤 Ügyfél részleg</h2><p style={{color:"#94a3b8"}}>Panasz / kérelem rögzítése</p><button style={btn("#38bdf8")} onClick={()=>setView("client")}>Belépés az ügyfél részlegbe</button></div>
+    </div>
+  </div>;
+  if(view==="login") return <div style={card}><button onClick={()=>setView("home")} style={{background:"none",border:0,color:"#94a3b8",cursor:"pointer"}}>← Vissza</button><h1>Ügyvédi belépés</h1><input style={input} type="password" placeholder="Jelszó" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&login()}/>{pwError&&<p style={{color:"#ef4444"}}>{pwError}</p>}<br/><br/><button style={btn()} onClick={login}>Belépés</button></div>;
+  if(view==="client") return <div style={card}><button onClick={()=>setView("home")} style={{background:"none",border:0,color:"#94a3b8",cursor:"pointer"}}>← Vissza</button><h1>Adatfelvétel</h1>{sent&&<div style={{background:"#14532d",padding:14,borderRadius:10}}>✅ Panaszod beérkezett! Az ügyvédek hamarosan feldolgozzák.</div>}<form onSubmit={submit}><label>Név *<input style={input} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required/></label><br/><br/><label>Telefonszám *<input style={input} value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} required/></label><br/><br/><label>Ügy leírása *<textarea style={{...input,minHeight:120}} value={form.desc} onChange={e=>setForm({...form,desc:e.target.value})} required/></label><br/><br/><label>Bizonyíték (opcionális)<textarea style={{...input,minHeight:80}} placeholder="Link, leírás, stb." value={form.evidence} onChange={e=>setForm({...form,evidence:e.target.value})}/></label><br/><br/><button style={btn("#38bdf8")} type="submit">Panasz beküldése</button></form></div>;
+  return <div style={card}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h1>Ügyvédi részleg — Beérkezett kérelmek</h1><button onClick={()=>setView("home")} style={btn("#334155")}>Kilépés</button></div><p>Összesen: {list.length} kérelem</p><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{["Összes",...STATUSES].map(s=><button key={s} onClick={()=>setFilter(s)} style={{...btn(filter===s?"#eab308":"#334155"),color:filter===s?"#111":"#fff",padding:"8px 14px"}}>{s}</button>)}</div><br/>{filtered.length===0?<p style={{color:"#94a3b8"}}>Még nincs beérkezett kérelem.</p>:filtered.map(c=><div key={c.id} style={{background:"#1e293b",padding:18,borderRadius:14,marginBottom:12}}><div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><b>{c.name} — {c.phone}</b><span style={{background:colors[c.status],color:"#111",padding:"4px 10px",borderRadius:20,fontSize:13,fontWeight:700}}>{c.status}</span></div><p style={{color:"#94a3b8",fontSize:13}}>{c.createdAt}</p><p><b>Ügy:</b> {c.desc}</p>{c.evidence&&<p><b>Bizonyíték:</b> {c.evidence}</p>}<label>Státusz módosítása: <select value={c.status} onChange={e=>setStatus(c.id,e.target.value)} style={{...input,width:"auto",display:"inline-block"}}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></label></div>)}</div>;
+}
