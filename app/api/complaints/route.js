@@ -35,3 +35,17 @@ export async function PATCH(req) {
     return Response.json({ ok: true });
   } catch (e) { return Response.json({ error: String(e) }, { status: 500 }); }
 }
+
+export async function DELETE(req) {
+  try {
+    const { id, code } = await req.json();
+    if (code !== "Csoni123smurf") return Response.json({ error: "Hibás törlési kód" }, { status: 403 });
+    const redis = getRedis();
+    let complaints = (await redis.get(KEY)) || [];
+    if (typeof complaints === "string") { try { complaints = JSON.parse(complaints); } catch { complaints = []; } }
+    if (!Array.isArray(complaints)) complaints = [];
+    const next = complaints.filter((c) => c.id !== id);
+    await redis.set(KEY, next);
+    return Response.json({ ok: true });
+  } catch (e) { return Response.json({ error: String(e?.message || e) }, { status: 500 }); }
+}
